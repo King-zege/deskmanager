@@ -1,0 +1,99 @@
+<Window
+    x:Class="DeskManager.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DeskManager.App.Controls"
+    Title="DeskManager">
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <StackPanel Padding="12,24" Spacing="8" Background="#0D000000">
+            <TextBlock Margin="12,0,0,20" FontSize="20" FontWeight="SemiBold" Text="DeskManager" />
+            <Button MinHeight="44" HorizontalContentAlignment="Left" Click="ActiveNavigation_Click" Content="活跃任务" />
+            <Button MinHeight="44" HorizontalContentAlignment="Left" Click="ArchiveNavigation_Click" Content="归档" />
+            <Button MinHeight="44" HorizontalContentAlignment="Left" Click="SettingsNavigation_Click" Content="设置" />
+        </StackPanel>
+
+        <Grid Grid.Column="1">
+            <ScrollViewer x:Name="ActivePanel" Padding="24" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="1040" HorizontalAlignment="Stretch" Spacing="16">
+                    <TextBlock FontSize="28" FontWeight="SemiBold" Text="活跃任务" />
+                    <TextBlock Foreground="#FFD13438" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Width="360" AutomationProperties.Name="新任务名称" Header="快速手动创建" MaxLength="200" Text="{Binding NewTaskTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button MinWidth="120" MinHeight="44" VerticalAlignment="Bottom" Command="{Binding CreateManualTaskCommand}" Content="创建任务" />
+                        <Button MinWidth="88" MinHeight="44" VerticalAlignment="Bottom" Command="{Binding RefreshCommand}" Content="刷新" />
+                    </StackPanel>
+                    <ListView Height="230" AutomationProperties.Name="活跃任务列表" ItemsSource="{Binding ActiveTasks}" SelectedItem="{Binding SelectedActiveTask, Mode=TwoWay}" SelectionChanged="ActiveTasks_SelectionChanged">
+                        <ListView.ItemTemplate><DataTemplate><Grid MinHeight="64" Padding="12" ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><StackPanel><TextBlock FontWeight="SemiBold" Text="{Binding Title}" /><TextBlock Opacity="0.72" Text="{Binding NextIncompleteNodeTitle, FallbackValue=尚未拆分}" /></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="{Binding Urgency}" /><TextBlock Text="{Binding DeadlineUtc, FallbackValue=未设置}" /></StackPanel></Grid></DataTemplate></ListView.ItemTemplate>
+                    </ListView>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button MinHeight="44" Command="{Binding CompleteSelectedCommand}" Content="完成" />
+                        <Button MinHeight="44" Command="{Binding ConfirmCompleteSelectedCommand}" Content="确认完成（保留节点状态）" />
+                        <Button MinHeight="44" Command="{Binding CancelSelectedCommand}" Content="取消任务" />
+                    </StackPanel>
+
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="任务详情与时间轴" />
+                    <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBox Header="标题" MaxLength="200" Text="{Binding EditTitle, Mode=TwoWay}" /><TextBox Grid.Column="1" Header="截止时间（ISO-8601，可空）" Text="{Binding EditDeadline, Mode=TwoWay}" /><ComboBox Grid.Column="2" Header="紧急度" SelectedValue="{Binding EditUrgency, Mode=TwoWay}" SelectedValuePath="Content"><ComboBoxItem Content="Low" /><ComboBoxItem Content="Normal" /><ComboBoxItem Content="High" /><ComboBoxItem Content="Critical" /></ComboBox></Grid>
+                    <TextBox Header="说明" AcceptsReturn="True" MaxHeight="100" Text="{Binding EditDescription, Mode=TwoWay}" TextWrapping="Wrap" />
+                    <TextBox Header="Markdown 备注（原始 HTML 与脚本不会执行）" AcceptsReturn="True" MaxHeight="140" Text="{Binding EditNotesMarkdown, Mode=TwoWay}" TextWrapping="Wrap" />
+                    <controls:SafeMarkdownView Markdown="{Binding EditNotesMarkdown}" LinkRequested="Markdown_LinkRequested" />
+                    <ListView Height="190" ItemsSource="{Binding EditTimelineNodes}"><ListView.ItemTemplate><DataTemplate><Grid Padding="4" ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBox Header="节点" Text="{Binding Title, Mode=TwoWay}" /><TextBox Grid.Column="1" Header="说明" Text="{Binding Description, Mode=TwoWay}" /><TextBox Grid.Column="2" Header="计划开始" Text="{Binding PlannedStart, Mode=TwoWay}" /><TextBox Grid.Column="3" Header="到期" Text="{Binding DueAt, Mode=TwoWay}" /><ComboBox Grid.Column="4" Header="状态" SelectedValue="{Binding Status, Mode=TwoWay}" SelectedValuePath="Tag"><ComboBoxItem Content="待办" Tag="Pending" /><ComboBoxItem Content="进行中" Tag="InProgress" /><ComboBoxItem Content="完成" Tag="Completed" /></ComboBox></Grid></DataTemplate></ListView.ItemTemplate></ListView>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Button Command="{Binding AddTimelineNodeCommand}" Content="添加节点" /><Button Command="{Binding SaveTaskEditsCommand}" Content="保存任务详情" /></StackPanel>
+
+                    <Grid ColumnSpacing="24"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="8">
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="资源" />
+                            <ListView Height="150" ItemsSource="{Binding Resources}" SelectedItem="{Binding SelectedResource, Mode=TwoWay}"><ListView.ItemTemplate><DataTemplate><Grid MinHeight="40" ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><CheckBox AutomationProperties.Name="授权此资源供本次 AI 规划读取" IsChecked="{Binding IsApprovedForPlanning, Mode=TwoWay}" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding DisplayName}" /><TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Availability}" /></Grid></DataTemplate></ListView.ItemTemplate></ListView>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="210" PlaceholderText="资源展示名称" Text="{Binding ResourceDisplayName, Mode=TwoWay}" /><Button Command="{Binding RenameResourceCommand}" Content="重命名" /><Button Click="OpenResource_Click" Content="打开（先确认目标）" /><Button Click="RelocateResource_Click" Content="重新定位链接文件" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="210" PlaceholderText="https://..." Text="{Binding NewResourceUrl, Mode=TwoWay}" /><TextBox Width="130" PlaceholderText="展示名称" Text="{Binding NewResourceName, Mode=TwoWay}" /><Button Command="{Binding AddUrlResourceCommand}" Content="添加网址" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Button Click="AddLinkedFile_Click" Content="添加链接文件" /><Button Click="AddManagedFile_Click" Content="复制为托管文件" /></StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="提醒" />
+                            <TextBlock Text="以分钟为单位，用逗号分隔；任务必须已有截止时间。" TextWrapping="Wrap" />
+                            <TextBox PlaceholderText="1440, 60, 15" Text="{Binding ReminderOffsetsMinutes, Mode=TwoWay}" />
+                            <Button HorizontalAlignment="Left" Command="{Binding SaveRemindersCommand}" Content="保存提醒" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="AI 辅助规划与草案审阅" />
+                    <TextBox Header="规划描述" AcceptsReturn="True" MaxHeight="100" Text="{Binding AiDescription, Mode=TwoWay}" TextWrapping="Wrap" />
+                    <CheckBox Content="启用本次会话上方逐项勾选的资源授权" IsChecked="{Binding UseSelectedResourcesForAi, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Button Command="{Binding GeneratePlanCommand}" Content="生成草案" /><TextBlock VerticalAlignment="Center" Text="{Binding PlanningStatusText}" /></StackPanel>
+                    <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions><TextBox Header="草案标题" Text="{Binding AiDraftTitle, Mode=TwoWay}" /><TextBox Grid.Column="1" Header="摘要" Text="{Binding AiDraftSummary, Mode=TwoWay}" /><TextBox Grid.Column="2" Header="紧急度" Text="{Binding AiDraftUrgency, Mode=TwoWay}" /><TextBox Grid.Column="3" Header="截止时间（ISO-8601）" Text="{Binding AiDraftDeadline, Mode=TwoWay}" /></Grid>
+                    <ListView Height="150" ItemsSource="{Binding DraftNodes}" SelectedItem="{Binding SelectedDraftNode, Mode=TwoWay}"><ListView.ItemTemplate><DataTemplate><Grid Padding="4" ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions><CheckBox IsChecked="{Binding IsKept, Mode=TwoWay}" /><TextBox Grid.Column="1" Text="{Binding Title, Mode=TwoWay}" /><TextBox Grid.Column="2" Text="{Binding Description, Mode=TwoWay}" /></Grid></DataTemplate></ListView.ItemTemplate></ListView>
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Button Command="{Binding MoveDraftNodeUpCommand}" Content="上移节点" /><Button Command="{Binding MoveDraftNodeDownCommand}" Content="下移节点" /><Button Command="{Binding ConfirmPlanCommand}" Content="确认并创建正式任务" /></StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid x:Name="ArchivePanel" Padding="24" RowSpacing="16" Visibility="Collapsed">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <TextBlock FontSize="28" FontWeight="SemiBold" Text="归档" />
+                <StackPanel Grid.Row="1" Spacing="8"><StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="260" Header="标题或说明" Text="{Binding ArchiveSearchText, Mode=TwoWay}" /><ComboBox Width="130" Header="结果" SelectedValue="{Binding ArchiveOutcomeFilter, Mode=TwoWay}" SelectedValuePath="Content"><ComboBoxItem Content="" /><ComboBoxItem Content="Completed" /><ComboBoxItem Content="Cancelled" /></ComboBox><ComboBox Width="130" Header="紧急度" SelectedValue="{Binding ArchiveUrgencyFilter, Mode=TwoWay}" SelectedValuePath="Content"><ComboBoxItem Content="" /><ComboBoxItem Content="Low" /><ComboBoxItem Content="Normal" /><ComboBoxItem Content="High" /><ComboBoxItem Content="Critical" /></ComboBox><TextBox Width="190" Header="归档起始（ISO-8601）" Text="{Binding ArchiveFrom, Mode=TwoWay}" /><TextBox Width="190" Header="归档结束（ISO-8601）" Text="{Binding ArchiveTo, Mode=TwoWay}" /><Button VerticalAlignment="Bottom" Command="{Binding SearchArchiveCommand}" Content="搜索" /></StackPanel></StackPanel>
+                <Grid Grid.Row="2" ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions><ListView ItemsSource="{Binding ArchivedTasks}" SelectedItem="{Binding SelectedArchivedTask, Mode=TwoWay}" SelectionChanged="ArchivedTasks_SelectionChanged"><ListView.ItemTemplate><DataTemplate><StackPanel MinHeight="64" Padding="12"><TextBlock FontWeight="SemiBold" Text="{Binding Title}" /><TextBlock Text="{Binding Outcome}" /><TextBlock Text="{Binding ArchivedAtUtc}" /></StackPanel></DataTemplate></ListView.ItemTemplate></ListView><ScrollViewer Grid.Column="1"><StackPanel Spacing="8"><TextBlock FontSize="18" FontWeight="SemiBold" Text="完整只读历史" /><TextBlock Text="{Binding ArchivedTaskDetails.Title}" /><TextBlock Text="{Binding ArchivedTaskDetails.Description}" TextWrapping="Wrap" /><controls:SafeMarkdownView Markdown="{Binding ArchivedTaskDetails.NotesMarkdown}" LinkRequested="Markdown_LinkRequested" /><ItemsControl ItemsSource="{Binding ArchivedTaskDetails.TimelineNodes}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,4"><TextBlock FontWeight="SemiBold" Text="{Binding Title}" /><TextBlock Text="{Binding Status}" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></ScrollViewer></Grid>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8"><Button Command="{Binding ReactivateSelectedCommand}" Content="重新激活" /><Button Command="{Binding PreviousArchivePageCommand}" Content="上一页" /><TextBlock VerticalAlignment="Center" Text="{Binding ArchivePageText}" /><Button Command="{Binding NextArchivePageCommand}" Content="下一页" /></StackPanel>
+            </Grid>
+
+            <ScrollViewer x:Name="SettingsPanel" Padding="24" Visibility="Collapsed">
+                <StackPanel Spacing="16">
+                    <TextBlock FontSize="28" FontWeight="SemiBold" Text="设置" />
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="LLM Provider" />
+                    <TextBox Header="Base URL（必须 HTTPS）" Text="{Binding ProviderBaseUrl, Mode=TwoWay}" />
+                    <TextBox Header="Model ID" Text="{Binding ProviderModelId, Mode=TwoWay}" />
+                    <PasswordBox x:Name="ProviderApiKeyBox" Header="API Key（只保存到 Credential Locker）" PasswordChanged="ProviderApiKeyBox_PasswordChanged" />
+                    <Button HorizontalAlignment="Left" Click="SaveProviderSettings_Click" Content="保存 Provider 设置" />
+                    <TextBlock Text="{Binding CredentialStatus}" TextWrapping="Wrap" />
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="备份与恢复" />
+                    <TextBlock Text="导入必须先验证并预览；凭据不会导出。" />
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Button Click="ExportBackup_Click" Content="导出备份" /><Button Click="PreviewImport_Click" Content="选择并验证备份" /><Button Command="{Binding ConfirmImportCommand}" Content="确认导入" /></StackPanel>
+                    <TextBlock Text="{Binding BackupStatus}" TextWrapping="Wrap" />
+                    <TextBlock Text="通知、透明、动画和高对比度跟随 Windows 系统设置。" />
+                    <TextBlock Text="{Binding NotificationStatus}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="300" Header="新任务默认提醒（分钟，留空表示不自动添加）" Text="{Binding DefaultReminderOffsetsMinutes, Mode=TwoWay}" /><Button VerticalAlignment="Bottom" Command="{Binding SaveDefaultRemindersCommand}" Content="保存默认提醒" /></StackPanel>
+                    <Button HorizontalAlignment="Left" Click="ToggleStartup_Click" Content="切换登录时启动" />
+                    <TextBlock x:Name="StartupStatusText" Text="正在读取开机启动状态…" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>
